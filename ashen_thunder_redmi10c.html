@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#090b10"><title>ASHEN THUNDER</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#090b10;color:#e8e5df;font-family:Georgia,serif;touch-action:none}
+canvas{width:100vw;height:100vh;display:block}
+#ui{position:fixed;inset:0;pointer-events:none}
+.panel{background:linear-gradient(135deg,#101319dd,#080a0ecc);border:1px solid #77766c66;padding:9px 12px;box-shadow:0 4px 16px #0008}
+#status{position:absolute;left:12px;top:12px;width:175px;font:11px system-ui;letter-spacing:1px}
+#status strong{font: bold 13px Georgia;letter-spacing:2px;color:#e8dfc8}
+.track{height:7px;background:#24252a;margin-top:4px;margin-bottom:8px;border:1px solid #ffffff18}
+.fill{height:100%}#hp{background:#9b3434;width:100%}#fp{background:#b8a66a;width:100%}#mp{background:#6e9eb3;width:100%}
+#objective{position:absolute;right:12px;top:12px;text-align:right;font:11px system-ui;color:#d6d0c3;line-height:1.5}
+#objective b{font:14px Georgia;letter-spacing:2px;color:#c5b99c}
+#controls{position:absolute;inset:0}
+#pad{position:absolute;left:22px;bottom:27px;width:126px;height:126px;border:1px solid #b4aa8a66;border-radius:50%;background:#aaa58b17;pointer-events:auto}
+#nub{position:absolute;left:38px;top:38px;width:48px;height:48px;border-radius:50%;background:#b8b09b66;border:1px solid #e5ddc6aa}
+.act{position:absolute;pointer-events:auto;border-radius:50%;display:grid;place-items:center;font: bold 12px system-ui;letter-spacing:1px;color:#f4eee1;background:radial-gradient(circle at 35% 30%,#555a5d,#17191d 75%);border:1px solid #c9c1a5aa;box-shadow:0 0 15px #000;font-size:17px}
+#lightning{right:20px;bottom:36px;width:76px;height:76px;border-color:#a9d8e4;box-shadow:0 0 18px #77c6e855}
+#dodge{right:110px;bottom:48px;width:54px;height:54px;font-size:10px}
+#heal{right:36px;bottom:126px;width:48px;height:48px;font-size:10px}
+#toast{position:absolute;left:50%;top:26%;transform:translateX(-50%);font:italic 17px Georgia;color:#e8dfca;text-shadow:0 2px 8px #000;text-align:center;opacity:0;transition:opacity .25s;white-space:nowrap}
+#intro{position:fixed;inset:0;z-index:5;background:radial-gradient(ellipse at 50% 45%,#33332e,#111318 55%,#050609);display:flex;align-items:center;justify-content:center;text-align:center;padding:26px}
+#intro section{max-width:470px}#intro h1{font:clamp(34px,9vw,58px) Georgia;letter-spacing:5px;color:#d7d0bd;margin:0 0 8px;text-shadow:0 0 25px #7aa7b5}
+#intro .sub{font:11px system-ui;letter-spacing:4px;color:#9aa6a6}
+#intro p{font:15px/1.7 Georgia;color:#c4c0b5;margin:25px 0}
+button{background:#b7ae96;color:#161616;border:0;padding:14px 25px;font:bold 12px system-ui;letter-spacing:2px}
+#hint{font:10px system-ui;color:#777d7d;margin-top:16px}
+</style></head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+ <div id="status" class="panel"><strong>THE LAST VESSEL</strong><div style="margin-top:9px">VITALITY</div><div class="track"><div id="hp" class="fill"></div></div><div>ENDURANCE</div><div class="track"><div id="fp" class="fill"></div></div><div>STORM RESERVE</div><div class="track"><div id="mp" class="fill"></div></div><div id="lvl">WANDERER · LEVEL 1</div></div>
+ <div id="objective" class="panel"><b>THE SUNKEN CHAPEL</b><br>Defeat the Hollow Knight<br><span id="bossstate">A presence stirs in the fog...</span></div>
+ <div id="controls"><div id="pad"><div id="nub"></div></div><div id="lightning" class="act">ϟ</div><div id="dodge" class="act">DODGE</div><div id="heal" class="act">VIAL</div></div>
+ <div id="toast"></div>
+</div>
+<div id="intro"><section><h1>ASHEN<br>THUNDER</h1><div class="sub">A DARK FANTASY WILDERNESS</div><p>The old kingdom drowned beneath a blackened sky. In its ruins, a nameless wanderer carries the storm of a dead god.<br><br>Find the chapel. Face what waits within.</p><button id="begin">ENTER THE RUINS</button><div id="hint">LOW-POWER MODE · BUILT FOR REDMI 10C</div></section></div>
+<script>
+(()=>{
+const c=document.getElementById('c'),g=c.getContext('2d');let w,h,dpr;
+function size(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,1.25);c.width=w*dpr;c.height=h*dpr;g.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',size);size();
+let live=false,last=0,cam={x:0,y:0},joy={x:0,y:0},keys={},fx=[],toastT=0;
+const world={w:2300,h:2300},p={x:1150,y:1200,hp:100,st:100,mp:100,roll:0,inv:0,face:0,heal:3,level:1};
+let seed=9823;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+const rocks=[],ruins=[],mist=[],boss={x:1150,y:590,hp:260,max:260,awake:false,attack:0,wind:0,hit:0};
+for(let i=0;i<145;i++){let x=rnd()*world.w,y=rnd()*world.h;if(Math.hypot(x-1150,y-1200)>150)rocks.push({x,y,r:8+rnd()*24,k:rnd()})}
+for(let i=0;i<18;i++)ruins.push({x:820+rnd()*660,y:390+rnd()*500,a:rnd()*2});
+for(let i=0;i<75;i++)mist.push({x:rnd()*world.w,y:rnd()*world.h,r:25+rnd()*80,a:.025+rnd()*.04});
+function msg(t){let el=document.getElementById('toast');el.textContent=t;el.style.opacity=1;toastT=2}
+function bolt(x1,y1,x2,y2){let pts=[{x:x1,y:y1}],dx=x2-x1,dy=y2-y1,n=Math.max(4,Math.floor(Math.hypot(dx,dy)/13));for(let i=1;i<n;i++){let t=i/n;pts.push({x:x1+dx*t+(rnd()-.5)*25,y:y1+dy*t+(rnd()-.5)*25})}pts.push({x:x2,y:y2});fx.push({type:'bolt',pts,t:.25});}
+function lightning(){if(p.mp<15){msg('The storm reserve is empty');return}p.mp-=15;let target=boss.awake&&Math.hypot(boss.x-p.x,boss.y-p.y)<430?boss:null;let tx=target?target.x:p.x+Math.cos(p.face)*260,ty=target?target.y:p.y+Math.sin(p.face)*260;bolt(p.x,p.y,tx,ty);fx.push({type:'impact',x:tx,y:ty,t:.28});if(target){target.hp-=48;target.hit=.25;if(target.hp<=0){target.hp=0;msg('THE HOLLOW KNIGHT FALLS');document.getElementById('bossstate').textContent='The chapel is silent.'}}else if(Math.hypot(tx-boss.x,ty-boss.y)<60){boss.hp-=48}}
+function roll(){if(p.st<25||p.roll>0)return;p.st-=25;p.roll=.32;p.inv=.4}
+function heal(){if(p.heal<=0||p.hp>=100)return;p.heal--;p.hp=Math.min(100,p.hp+38);msg('You drink from the ash vial')}
+function update(dt){if(!live)return;let x=joy.x+(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0),y=joy.y+(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0),m=Math.hypot(x,y);if(m>1){x/=m;y/=m}if(m>.1)p.face=Math.atan2(y,x);
+if(p.roll>0){p.roll-=dt;p.inv=Math.max(p.inv,.12);p.x+=Math.cos(p.face)*470*dt;p.y+=Math.sin(p.face)*470*dt}else{p.x+=x*145*dt;p.y+=y*145*dt}
+p.x=Math.max(35,Math.min(world.w-35,p.x));p.y=Math.max(35,Math.min(world.h-35,p.y));p.inv=Math.max(0,p.inv-dt);p.st=Math.min(100,p.st+19*dt);p.mp=Math.min(100,p.mp+5*dt);
+if(Math.hypot(p.x-boss.x,p.y-boss.y)<420)boss.awake=true;
+if(boss.awake&&boss.hp>0){let dx=p.x-boss.x,dy=p.y-boss.y,d=Math.hypot(dx,dy)||1;boss.wind-=dt;boss.attack-=dt;boss.hit=Math.max(0,boss.hit-dt);if(d>68){boss.x+=dx/d*48*dt;boss.y+=dy/d*48*dt}if(d<125&&boss.attack<=0&&boss.wind<=0){boss.wind=.75;boss.attack=2.0}if(boss.wind>0&&boss.wind<.18){boss.wind=0;fx.push({type:'swing',x:boss.x,y:boss.y,t:.3});if(d<115&&p.inv<=0){p.hp-=24;msg('The knight strikes you')}}}
+for(let f of fx)f.t-=dt;fx=fx.filter(f=>f.t>0);if(toastT>0){toastT-=dt;if(toastT<=0)document.getElementById('toast').style.opacity=0}
+cam.x=Math.max(0,Math.min(world.w-w,p.x-w/2));cam.y=Math.max(0,Math.min(world.h-h,p.y-h/2));
+document.getElementById('hp').style.width=Math.max(0,p.hp)+'%';document.getElementById('fp').style.width=p.st+'%';document.getElementById('mp').style.width=p.mp+'%';document.getElementById('lvl').textContent='WANDERER · LEVEL '+p.level;
+document.getElementById('bossstate').textContent=boss.hp<=0?'The chapel is silent.':boss.awake?'Hollow Knight · '+Math.ceil(boss.hp/boss.max*100)+'%':'A presence stirs in the fog...';
+}
+function draw(){g.fillStyle='#171b1b';g.fillRect(0,0,w,h);g.save();g.translate(-cam.x,-cam.y);
+g.fillStyle='#252827';g.fillRect(0,0,world.w,world.h);
+for(let i=0;i<world.w;i+=90)for(let j=0;j<world.h;j+=90){let v=((i*7+j*13)%11);g.fillStyle=v<3?'#292c29':v<7?'#272b29':'#242826';g.fillRect(i,j,90,90);if(v===2){g.strokeStyle='#343832';g.lineWidth=1;g.beginPath();g.moveTo(i+12,j+60);g.lineTo(i+38,j+52);g.lineTo(i+65,j+72);g.stroke()}}
+g.strokeStyle='#49463e';g.lineWidth=10;g.strokeRect(0,0,world.w,world.h);
+for(let r of ruins){g.save();g.translate(r.x,r.y);g.rotate(r.a);g.fillStyle='#4b4a43';g.fillRect(-34,-8,68,16);g.fillStyle='#646057';g.fillRect(-29,-13,58,5);g.restore()}
+for(let r of rocks){if(r.x<cam.x-60||r.x>cam.x+w+60||r.y<cam.y-60||r.y>cam.y+h+60)continue;g.fillStyle=r.k>.5?'#45463f':'#373b38';g.beginPath();g.ellipse(r.x,r.y,r.r*1.25,r.r*.7,-.3,0,Math.PI*2);g.fill();g.strokeStyle='#55564e';g.stroke()}
+for(let f of mist){if(f.x<cam.x-100||f.x>cam.x+w+100||f.y<cam.y-100||f.y>cam.y+h+100)continue;g.fillStyle='rgba(170,181,174,'+f.a+')';g.beginPath();g.arc(f.x,f.y,f.r,0,Math.PI*2);g.fill()}
+if(boss.hp>0){g.save();g.translate(boss.x,boss.y);g.shadowColor='#9aa9b0';g.shadowBlur= boss.awake?17:5;g.fillStyle=boss.hit?'#e4f6f6':'#171a1d';g.beginPath();g.ellipse(0,0,24,34,0,0,Math.PI*2);g.fill();g.shadowBlur=0;g.fillStyle='#5b6263';g.fillRect(-17,-25,34,9);g.fillStyle='#b9c1b8';g.fillRect(-12,-15,24,3);g.strokeStyle='#818984';g.lineWidth=5;g.beginPath();g.moveTo(15,-4);g.lineTo(40,30);g.stroke();g.restore();if(boss.awake){g.fillStyle='#151515';g.fillRect(boss.x-45,boss.y-55,90,5);g.fillStyle='#a14a43';g.fillRect(boss.x-45,boss.y-55,90*boss.hp/boss.max,5)}}
+for(let f of fx){g.save();if(f.type==='bolt'){g.globalAlpha=Math.min(1,f.t*5);g.strokeStyle='#b6efff';g.shadowColor='#4bbce8';g.shadowBlur=22;g.lineWidth=4;g.beginPath();g.moveTo(f.pts[0].x,f.pts[0].y);for(let q of f.pts.slice(1))g.lineTo(q.x,q.y);g.stroke();g.strokeStyle='#fff';g.lineWidth=1;g.stroke()}else if(f.type==='impact'){g.globalAlpha=f.t*3;g.shadowColor='#8adfff';g.shadowBlur=25;g.fillStyle='#d9faff';g.beginPath();g.arc(f.x,f.y,22*(1-f.t)+5,0,7);g.fill()}else{g.globalAlpha=f.t*3;g.strokeStyle='#c7c1a7';g.lineWidth=7;g.beginPath();g.arc(f.x,f.y,100*(1-f.t)+25,-1,1);g.stroke()}g.restore()}
+g.save();g.translate(p.x,p.y);g.globalAlpha=p.inv>0?.5:1;g.fillStyle='#080a0d';g.beginPath();g.ellipse(0,9,16,8,0,0,7);g.fill();g.fillStyle='#262c30';g.beginPath();g.moveTo(-10,9);g.lineTo(-9,-13);g.lineTo(-5,-22);g.lineTo(6,-22);g.lineTo(11,-10);g.lineTo(12,10);g.closePath();g.fill();g.fillStyle='#77766b';g.fillRect(-7,-21,14,7);g.fillStyle='#16191c';g.beginPath();g.moveTo(-9,-19);g.lineTo(0,-34);g.lineTo(10,-19);g.fill();g.strokeStyle='#a5c9d0';g.lineWidth=2;g.beginPath();g.moveTo(0,-6);g.lineTo(Math.cos(p.face)*24,Math.sin(p.face)*24-6);g.stroke();g.restore();
+g.restore();g.fillStyle='#000';g.globalAlpha=.23;g.fillRect(0,0,w,12);g.fillRect(0,h-15,w,15);g.globalAlpha=1}
+function frame(t){let dt=Math.min((t-last)/1000||0,.04);last=t;update(dt);draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
+document.getElementById('begin').onclick=()=>{document.getElementById('intro').style.display='none';live=true;msg('The storm stirs beneath your skin')};
+document.getElementById('lightning').onpointerdown=e=>{e.preventDefault();lightning()};document.getElementById('dodge').onpointerdown=e=>{e.preventDefault();roll()};document.getElementById('heal').onpointerdown=e=>{e.preventDefault();heal()};
+let pad=document.getElementById('pad'),nub=document.getElementById('nub'),pid=null;pad.onpointerdown=e=>{pid=e.pointerId;pad.setPointerCapture(pid);move(e)};pad.onpointermove=e=>{if(e.pointerId===pid)move(e)};function move(e){let r=pad.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,l=Math.min(40,Math.hypot(dx,dy)),a=Math.atan2(dy,dx);joy.x=Math.cos(a)*l/40;joy.y=Math.sin(a)*l/40;nub.style.left=38+joy.x*31+'px';nub.style.top=38+joy.y*31+'px'}function end(e){if(e.pointerId===pid){pid=null;joy.x=joy.y=0;nub.style.left='38px';nub.style.top='38px'}}pad.onpointerup=end;pad.onpointercancel=end;
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' '){e.preventDefault();lightning()}if(e.key==='Shift')roll();if(e.key.toLowerCase()==='e')heal()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+})();
+</script></body></html>
